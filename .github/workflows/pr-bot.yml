@@ -230,7 +230,10 @@ jobs:
               return 0
             fi
             # 이 실행의 리뷰가 만들어졌는데 응답만 실패했으면 다시 올리지 않는다.
-            if gh api "repos/$REPO/pulls/$PR/reviews" --paginate --jq '.[].body' | grep -qF "$run_tag"; then
+            # grep -q가 먼저 끝나 gh가 SIGPIPE로 실패하면 pipefail이 "없음"으로 판정하므로 출력을 먼저 받는다.
+            local bodies
+            if bodies=$(gh api "repos/$REPO/pulls/$PR/reviews" --paginate --jq '.[].body') \
+                && grep -qF "$run_tag" <<<"$bodies"; then
               return 0
             fi
             echo "::warning::지적을 리뷰 하나로 올리지 못해 하나씩 올립니다." >&2
