@@ -291,7 +291,10 @@ jobs:
                 exit 1
               fi
               HEADER=$(jq -r '"PR 봇: 0단계 \(.p0) · 1단계 \(.p1) · 2단계 \(.p2) · 사람 확인 \(.human)"' <<<"$OUTPUT")
-              SUMMARY=$(jq -r .summary <<<"$OUTPUT")
+              # 모델이 요약의 줄바꿈을 한 번 더 이스케이프해 실제 줄바꿈 없이 `\n` 글자만 돌려줄 때가 있다.
+              # 요약은 늘 문단으로 나뉘므로 실제 줄바꿈이 없고 `\n\n` 글자가 있을 때만 되돌린다.
+              # 한 줄짜리 코드 속 `\n`이나 인라인 지적 본문은 건드리지 않는다.
+              SUMMARY=$(jq -r '.summary | if (test("\n") | not) and test("\\\\n\\\\n") then gsub("\\\\n"; "\n") else . end' <<<"$OUTPUT")
               # 지적을 리뷰 하나로 묶어 올려 알림이 라운드마다 한 번만 가게 한다.
               COMMENTS=$(jq -c '.comments // []' <<<"$OUTPUT")
               UNPOSTED=$(post_review "$COMMENTS")
