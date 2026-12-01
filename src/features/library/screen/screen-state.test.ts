@@ -520,6 +520,75 @@ describe("뒤로 가기 캐시에서 돌아온 화면", () => {
   });
 });
 
+describe("다시 보이는 탭", () => {
+  const shared = product("55555555-5555-4555-8555-555555555555", "2026-11-12T00:00:00.000Z");
+  const returned = (products: ProductResponse[]): ScreenEvent =>
+    ({ type: "return.settled", outcome: { ok: true, value: { ...library, products } } });
+
+  it("Given 쓰는 중이 아닌 보관함 When 탭이 다시 보이면 Then 화면을 그대로 둔 채 보관함을 다시 읽고 그동안 쓰기를 막는다", () => {
+    const before = ready({ collectionId: desk.id });
+    expect(transition(before, { type: "return" })).toEqual({ state: { ...before, refreshing: true }, call: { type: "library.return" } });
+  });
+
+  it("Given 다시 읽기 When 단축어로 담은 상품이 함께 오면 Then 보기와 필터를 지킨 채 목록에 더하고 깨운다", () => {
+    const { state, call } = run(ready({ collectionId: desk.id }), { type: "return" }, returned([lamp, chair, shared]));
+    expect(productsOf(state).map((item) => item.id)).toEqual([lamp.id, chair.id, shared.id]);
+    expect((state as Ready).collectionId).toBe(desk.id);
+    expect((state as Ready).refreshing).toBe(false);
+    expect(call).toEqual({ type: "metadata.wake" });
+  });
+
+  // A re-read would move an open form's revision under its draft, so a save would overwrite a change made elsewhere.
+  it("Given 상세·링크 추가·컬렉션 창이 열려 있음 When 탭이 다시 보이면 Then 저장의 충돌 검사를 지키려고 다시 읽지 않는다", () => {
+    for (const state of [
+      ready({ dialog: { kind: "detail", productId: lamp.id, arrival: null, draft: { title: "고친 이름" }, notice: null } }),
+      adding({ url: "https://a.example" }),
+      ready({ dialog: { kind: "collection", name: "주방", saving: false, error: null, renaming: null } }),
+    ] satisfies Ready[]) {
+      expect(transition(state, { type: "return" })).toEqual({ state, call: null });
+    }
+  });
+
+  it("Given 다시 읽는 동안 상세를 열고 고침 When 다른 곳에서 바뀐 상품이 오면 Then 새 상품만 더하고 상세의 기준 revision은 그대로라 저장이 충돌한다", () => {
+    const elsewhere: ProductResponse = { ...lamp, revision: lamp.revision + 1, title: "다른 곳에서 고친 이름" };
+    const { state, call } = run(
+      ready(),
+      { type: "return" },
+      { type: "detail.open", productId: lamp.id },
+      returned([elsewhere, chair, shared]),
+    );
+    expect(productsOf(state).find((item) => item.id === lamp.id)?.revision).toBe(lamp.revision);
+    expect(productsOf(state).map((item) => item.id)).toContain(shared.id);
+    expect((state as Ready).refreshing).toBe(false);
+    expect(dialogOf(state)).toMatchObject({ kind: "detail", productId: lamp.id });
+    expect(call).toEqual({ type: "metadata.wake" });
+  });
+
+  it("Given 쓰는 중이거나 이미 다시 읽는 중 When 탭이 다시 보이면 Then 다시 읽지 않는다", () => {
+    for (const state of [
+      ready({ writing: purchasing }),
+      ready({ refreshing: true }),
+      adding({}, { saving: true }),
+    ] satisfies Ready[]) {
+      expect(transition(state, { type: "return" })).toEqual({ state, call: null });
+    }
+  });
+
+  it("Given 다시 읽기 When 로그인이 끝났거나 실패하면 Then 로그인으로 떠나거나 쓰기를 다시 허락하고 깨우지 않는다", () => {
+    const left = run(ready(), { type: "return" }, { type: "return.settled", outcome: { ok: false, failure: { kind: "redirect", to: "/login" } } });
+    expect(left.state).toEqual({ phase: "leaving", to: "/login" });
+    const failed = run(ready(), { type: "return" }, { type: "return.settled", outcome: { ok: false, failure: unavailable } });
+    expect((failed.state as Ready).refreshing).toBe(false);
+    expect(failed.call).toBeNull();
+  });
+
+  it("Given 불러오는 중·실패·떠나는 중 When 탭이 다시 보이면 Then 아무것도 바꾸지 않는다", () => {
+    for (const state of [{ phase: "loading" }, { phase: "failed", message: unavailable.message }, { phase: "leaving", to: "/login" }] satisfies LibraryScreenState[]) {
+      expect(transition(state, { type: "return" })).toEqual({ state, call: null });
+    }
+  });
+});
+
 describe("요청 실행", () => {
   it("Given 각 요청 When 실행하면 Then 해당 API를 부르고 결과 이벤트로 돌려준다", async () => {
     const created = { ...desk, name: "주방" };
@@ -565,7 +634,8 @@ describe("요청 실행", () => {
       .resolves.toEqual({ type: "rename.settled", outcome: { ok: true, value: { ...desk, name: "작업 공간", revision: 2 } } });
     expect(api.renameCollection).toHaveBeenCalledWith(desk.id, { revision: 1, name: "작업 공간" });
     await expect(perform(api, { type: "library.poll" })).resolves.toEqual({ type: "poll.settled", outcome: { ok: true, value: library } });
-    expect(api.read).toHaveBeenCalledTimes(2);
+    await expect(perform(api, { type: "library.return" })).resolves.toEqual({ type: "return.settled", outcome: { ok: true, value: library } });
+    expect(api.read).toHaveBeenCalledTimes(3);
     await expect(perform(api, { type: "metadata.wake" })).resolves.toEqual({ type: "wake.settled", outcome: { ok: true, value: { products: [lamp] } } });
     expect(api.wake).toHaveBeenCalledOnce();
     await expect(perform(api, { type: "key.read", endpoint: "share" })).resolves.toEqual({ type: "key.read.settled", endpoint: "share", outcome: { ok: true, value: { key: null } } });

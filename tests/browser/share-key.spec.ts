@@ -98,6 +98,40 @@ test("소유자는 키를 한 번만 보고, 단축어가 그 키로 담으면 �
   await expect(claimsDone(page)).toHaveCount(0);
 });
 
+// Playwright cannot send a real tab to the background, so the page sees what a browser reports when one is.
+async function setHidden(page: Page, hidden: boolean) {
+  await page.evaluate((hidden) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+}
+
+test("열어 둔 탭은 잠시 다른 앱에 다녀오는 동안 단축어로 담은 상품을 새로고침 없이 보이고 수집을 시작한다", async ({ page, context }) => {
+  await signIn(context);
+  await page.goto("/");
+  await openShare(page);
+  await keyPanel(page).getByRole("button", { name: "저장 키 만들기", exact: true }).click();
+  const secret = await secretOf(page);
+  await visibleButton(page, "위시리스트").click();
+  const card = page.getByRole("button", { name: /상세 보기$/ });
+  await expect(card).toHaveCount(0);
+
+  expect((await shortcut(secret)).status).toBe(201);
+  // A glance away and back is not a return: nothing is read again.
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await page.waitForTimeout(1_000);
+  await expect(card).toHaveCount(0);
+
+  await setHidden(page, true);
+  await page.waitForTimeout(3_500);
+  await setHidden(page, false);
+  await expect(card).toHaveCount(1);
+  // The return woke it as the first load would, and the strict fetch policy then refused the link.
+  await expect(card).toContainText("정보를 가져오지 못했어요", { timeout: 20_000 });
+});
+
 test("안내는 실제 iPhone에서 동작한 구성을 보이고, 쇼핑 앱의 글로 담은 상품은 수집하지 못해도 글 속 이름으로 보인다", async ({ page, context }) => {
   await signIn(context);
   await page.goto("/");
