@@ -98,6 +98,7 @@ export type ApiCall =
   | { type: "picture.paste"; productId: string; image: Blob }
   | { type: "picture.clear"; productId: string }
   | { type: "library.poll" }
+  | { type: "library.return" }
   | { type: "backup.export" }
   | { type: "backup.file"; file: File }
   | { type: "library.restore"; text: string }
@@ -106,6 +107,8 @@ export type ApiCall =
 export type ScreenEvent =
   | { type: "retry" }
   | { type: "resume" }
+  | { type: "return" }
+  | { type: "return.settled"; outcome: ApiOutcome<LibraryReadResponse> }
   | { type: "view"; view: View }
   | { type: "filter"; collectionId: string | null }
   | { type: "add.open" }
@@ -183,6 +186,8 @@ const refresh: ApiCall = { type: "library.read" };
 // A write that settles before the pending read would be erased by the read's older snapshot.
 const writes: ReadonlySet<ScreenEvent["type"]> = new Set(["add.submit", "add.createCollection", "collection.submit", "detail.collectionCreate"]);
 const duplicateCollection = "같은 이름의 컬렉션이 이미 있어요.";
+// Dialogs whose drafts are saved against the revision they were opened with.
+const forms: ReadonlySet<ScreenDialog["kind"]> = new Set(["detail", "add", "collection"]);
 
 function busy(state: Ready): boolean {
   const { dialog, writing } = state;
@@ -947,6 +952,16 @@ function onReady(state: Ready, event: ScreenEvent): Transition {
       return onPictureSettled(state, event.productId, event.intent, event.outcome);
     case "poll":
       return { state, call: { type: "library.poll" } };
+    // The tab came back after a while: the Shortcut or a scheduled run may have added or changed products meanwhile.
+    // Only a quiet screen re-reads: a write in flight would be erased by the older snapshot, and an open form's base
+    // revision would move under its draft, so its save would overwrite a change made elsewhere instead of conflicting.
+    case "return":
+      if (!canWrite(state) || busy(state) || (dialog !== null && forms.has(dialog.kind))) return stay(state);
+      return { state: { ...state, refreshing: true }, call: { type: "library.return" } };
+    case "return.settled":
+      // Woken after the read, as on the first load, so products nobody started begin collecting.
+      if (event.outcome.ok) return { state: settledLibrary(state, event.outcome.value), call: { type: "metadata.wake" } };
+      return leaveOrStay({ ...state, refreshing: false }, event.outcome.failure);
     case "poll.settled":
       if (event.outcome.ok) {
         return stay({ ...state, library: { ...state.library, products: withPolled(state.library.products, event.outcome.value.products) } });
@@ -1069,6 +1084,8 @@ export async function perform(api: LibraryApi, call: ApiCall): Promise<ScreenEve
       return { type: "picture.settled", productId: call.productId, intent: "picture.clear", outcome: await api.clearPicture(call.productId) };
     case "library.poll":
       return { type: "poll.settled", outcome: await api.read() };
+    case "library.return":
+      return { type: "return.settled", outcome: await api.read() };
     case "backup.export":
       return { type: "backup.exported", outcome: await api.exportBackup() };
     case "backup.file":

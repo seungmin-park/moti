@@ -7,6 +7,7 @@ import { initialScreen, perform, pollDelay, transition, type LibraryScreenState,
 const api = createLibraryApi();
 // A new link, retry, restore or wake starts a fresh round of polling with the short intervals again.
 const restartsPolling: ReadonlySet<ScreenEvent["type"]> = new Set(["link.settled", "metadata.settled", "restore.settled", "wake.settled"]);
+const RETURN_AFTER_MS = 3_000;
 
 function usePageVisible() {
   const [visible, setVisible] = useState(true);
@@ -45,6 +46,21 @@ export function useLibraryScreen() {
     };
     window.addEventListener("pageshow", resume);
     return () => window.removeEventListener("pageshow", resume);
+  }, [send]);
+
+  useEffect(() => {
+    // Back from another app, such as the Shortcut that just added a link: re-read and wake. A glance away is not a return.
+    let hiddenAt = document.hidden ? Date.now() : null;
+    const change = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (hiddenAt !== null && Date.now() - hiddenAt >= RETURN_AFTER_MS) send({ type: "return" });
+      hiddenAt = null;
+    };
+    document.addEventListener("visibilitychange", change);
+    return () => document.removeEventListener("visibilitychange", change);
   }, [send]);
 
   const delay = pollDelay(state, polls);
