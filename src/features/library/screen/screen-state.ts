@@ -256,6 +256,15 @@ function withPolled(products: ProductResponse[], polled: ProductResponse[]): Pro
   });
 }
 
+// A form opened while the re-read was out keeps the revision it was opened with: products new to the screen are added,
+// and the ones already shown move only their collection progress, as a poll does.
+function withReturned(state: Ready, library: LibraryReadResponse): Ready {
+  const shown = new Set(state.library.products.map((product) => product.id));
+  const added = library.products.filter((product) => !shown.has(product.id));
+  const products = [...withPolled(state.library.products, library.products), ...added];
+  return { ...state, refreshing: false, library: { ...state.library, products } };
+}
+
 function withResponse(products: ProductResponse[], product: ProductResponse): ProductResponse[] {
   return products.map((item) => (item.id === product.id ? mergeProduct(item, product) : item));
 }
@@ -960,7 +969,10 @@ function onReady(state: Ready, event: ScreenEvent): Transition {
       return { state: { ...state, refreshing: true }, call: { type: "library.return" } };
     case "return.settled":
       // Woken after the read, as on the first load, so products nobody started begin collecting.
-      if (event.outcome.ok) return { state: settledLibrary(state, event.outcome.value), call: { type: "metadata.wake" } };
+      if (event.outcome.ok) {
+        const next = dialog !== null && forms.has(dialog.kind) ? withReturned(state, event.outcome.value) : settledLibrary(state, event.outcome.value);
+        return { state: next, call: { type: "metadata.wake" } };
+      }
       return leaveOrStay({ ...state, refreshing: false }, event.outcome.failure);
     case "poll.settled":
       if (event.outcome.ok) {

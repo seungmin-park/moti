@@ -549,6 +549,21 @@ describe("다시 보이는 탭", () => {
     }
   });
 
+  it("Given 다시 읽는 동안 상세를 열고 고침 When 다른 곳에서 바뀐 상품이 오면 Then 새 상품만 더하고 상세의 기준 revision은 그대로라 저장이 충돌한다", () => {
+    const elsewhere: ProductResponse = { ...lamp, revision: lamp.revision + 1, title: "다른 곳에서 고친 이름" };
+    const { state, call } = run(
+      ready(),
+      { type: "return" },
+      { type: "detail.open", productId: lamp.id },
+      returned([elsewhere, chair, shared]),
+    );
+    expect(productsOf(state).find((item) => item.id === lamp.id)?.revision).toBe(lamp.revision);
+    expect(productsOf(state).map((item) => item.id)).toContain(shared.id);
+    expect((state as Ready).refreshing).toBe(false);
+    expect(dialogOf(state)).toMatchObject({ kind: "detail", productId: lamp.id });
+    expect(call).toEqual({ type: "metadata.wake" });
+  });
+
   it("Given 쓰는 중이거나 이미 다시 읽는 중 When 탭이 다시 보이면 Then 다시 읽지 않는다", () => {
     for (const state of [
       ready({ writing: purchasing }),

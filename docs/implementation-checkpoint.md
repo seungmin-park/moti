@@ -38,7 +38,7 @@
 
 사진이 없거나 틀린 상품(앱 공유로 담은 막힌 쇼핑몰, 실패한 사진 수집)에 소유자가 복사한 상품 사진을 넣으려고 `feat/paste-picture`(`main` 2fe16d3에서 시작)를 만들었다. 상세의 사진 아래 "사진 붙여넣기" 칸(iPhone 길게 눌러 붙여넣기, ⌘V·Ctrl+V)과 "클립보드에서 가져오기" 버튼, 미리보기·저장·취소, "붙여 넣은 사진 지우기"가 있다. 서버 경로 `PUT /api/products/{id}/picture`가 가져온 사진과 같은 판별·sharp·비공개 Storage를 거쳐 마이그레이션 `20261124000000_paste_picture.sql`의 예약 이름에 소유자 토큰으로 올리고 상품의 붙여넣기 열에 건다. 수집은 붙여 넣은 사진을 바꾸지 않고, 지우면(`DELETE`) 마지막으로 가져온 사진이 보인다. 대신·지운 사본과 지난 예약의 업로드는 남은 사진 정리의 대상이다. 백업에는 넣지 않았다. 독립 리뷰 반영 뒤 로컬 `npm run verify`는 단위 1,764, persistence 371, service 72, HTTP 68, 브라우저 84, `tests/ui` 50개다. 마이그레이션을 운영 DB에 먼저 적용한 뒤 병합해야 한다(별도 승인). 실제 iPhone 붙여넣기는 검증하지 않았다.
 
-열어 둔 탭이 단축어로 담은 상품을 새로고침해야 보이던 문제로 `feat/return-refresh`(`main` 120ba6f에서 시작)를 만들었다. 탭이 3초 넘게 가려졌다가 다시 보이면 쓰는 중이 아니고 입력 창(상세·링크 추가·컬렉션)이 닫혀 있을 때 보관함을 다시 읽고 깨운다. 화면 상태의 새 사건 `return`·`return.settled`와 훅의 가려진 시각만 바뀌었고 서버·마이그레이션·API 계약은 그대로다. 로컬 `npm run verify` 종료 0(단위 1,770, persistence 371, service 72, HTTP 68, 브라우저 86, ui 50). 실제 iPhone Safari의 `visibilitychange`는 확인하지 않았다([변경 기록](changes/return-refresh.md)).
+열어 둔 탭이 단축어로 담은 상품을 새로고침해야 보이던 문제로 `feat/return-refresh`(`main` 120ba6f에서 시작)를 만들었다. 탭이 3초 넘게 가려졌다가 다시 보이면 쓰는 중이 아니고 입력 창(상세·링크 추가·컬렉션)이 닫혀 있을 때 보관함을 다시 읽고 깨운다. 화면 상태의 새 사건 `return`·`return.settled`와 훅의 가려진 시각만 바뀌었고 서버·마이그레이션·API 계약은 그대로다. 로컬 `npm run verify` 종료 0(단위 1,771, persistence 371, service 72, HTTP 68, 브라우저 86, ui 50). 실제 iPhone Safari의 `visibilitychange`는 확인하지 않았다([변경 기록](changes/return-refresh.md)).
 
 ## 확인된 UI 검증
 
