@@ -113,6 +113,7 @@ export async function libraryContext(): Promise<LibraryRequestContext> {
         changeProduct: unavailable,
         deleteProduct: unavailable,
         renameCollection: unavailable,
+        deleteCollection: unavailable,
         exportLibrary: unavailable,
         restoreLibrary: unavailable,
       }),

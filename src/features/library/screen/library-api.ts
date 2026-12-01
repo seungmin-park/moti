@@ -21,6 +21,7 @@ import {
 import { MAX_BACKUP_BYTES, backupFileName, readLibraryBackup, type BackupCounts } from "../presentation/library-backup";
 import {
   collectionCreateResponseSchema,
+  collectionDeleteResponseSchema,
   collectionRenameResponseSchema,
   errorResponseSchema,
   libraryReadResponseSchema,
@@ -31,6 +32,8 @@ import {
   productDeleteResponseSchema,
   type CollectionCreateRequest,
   type CollectionCreateResponse,
+  type CollectionDeleteRequest,
+  type CollectionDeleteResponse,
   type CollectionRenameRequest,
   type CollectionRenameResponse,
   type ErrorCode,
@@ -59,6 +62,7 @@ export type Endpoint =
   | "link.save"
   | "collection.create"
   | "collection.rename"
+  | "collection.delete"
   | "metadata.retry"
   | "metadata.wake"
   | "product.change"
@@ -80,6 +84,7 @@ export type LibraryApi = {
   saveLink(body: LinkSaveRequest): Promise<ApiOutcome<LinkSaveResponse>>;
   createCollection(body: CollectionCreateRequest): Promise<ApiOutcome<CollectionCreateResponse>>;
   renameCollection(collectionId: string, body: CollectionRenameRequest): Promise<ApiOutcome<CollectionRenameResponse>>;
+  deleteCollection(collectionId: string, body: CollectionDeleteRequest): Promise<ApiOutcome<CollectionDeleteResponse>>;
   retryMetadata(productId: string, body: MetadataRetryRequest): Promise<ApiOutcome<MetadataRetryResponse>>;
   changeProduct(productId: string, body: ProductChangeRequest): Promise<ApiOutcome<ProductChangeResponse>>;
   deleteProduct(productId: string, body: ProductDeleteRequest): Promise<ApiOutcome<ProductDeleteResponse>>;
@@ -239,6 +244,15 @@ const failures: Record<Endpoint, Mapping> = {
     share_key_missing: retryLater,
     worker_key_missing: retryLater,
   },
+  // As a product delete: nothing to point at, and a missing or changed collection re-reads the library.
+  "collection.delete": {
+    ...session,
+    ...every(retryLater),
+    cross_origin: reload,
+    invalid_input: reload,
+    collection_missing: stale("컬렉션을 찾을 수 없어요. 목록을 새로 불러왔어요."),
+    revision_conflict: stale("다른 곳에서 먼저 바뀌었어요. 최신 내용을 불러왔어요. 확인 후 다시 삭제해 주세요."),
+  },
   "metadata.retry": {
     ...session,
     storage_unavailable: retryLater,
@@ -396,6 +410,9 @@ export function createLibraryApi(fetcher: typeof fetch = (input, init) => fetch(
     ]),
     renameCollection: (collectionId, body) => request("collection.rename", `/api/collections/${segment(collectionId)}`, write("PATCH", body), [
       { status: 200, parse: parsed(collectionRenameResponseSchema) },
+    ]),
+    deleteCollection: (collectionId, body) => request("collection.delete", `/api/collections/${segment(collectionId)}`, write("DELETE", body), [
+      { status: 200, parse: parsed(collectionDeleteResponseSchema) },
     ]),
     retryMetadata: (productId, body) => request("metadata.retry", `/api/products/${segment(productId)}/metadata`, write("POST", body), [
       { status: 202, parse: parsed(metadataRetryResponseSchema) },

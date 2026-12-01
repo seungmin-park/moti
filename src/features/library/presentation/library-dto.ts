@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MAX_METADATA_GENERATION, type MetadataRetryResult, type MetadataWakeResult } from "../../metadata/application/commands";
-import { MAX_REVISION, type LinkSaveResult, type ProductDeleteResult } from "../application/commands";
+import { MAX_REVISION, type CollectionDeleteResult, type LinkSaveResult, type ProductDeleteResult } from "../application/commands";
 import { collectionErrorCodes, imageErrorCodes, priceCheckCodes } from "../../metadata/domain/collection-error";
 import type { Collection, Library, Picture, Product, ProductId } from "../domain/library";
 
@@ -134,6 +134,9 @@ export const productDeleteRequestSchema = z.object({ revision: revisionSchema })
 export const productDeleteResponseSchema = z.object({ id: z.uuid() }).strict();
 export const collectionRenameRequestSchema = z.object({ revision: revisionSchema, name: z.string() }).strict();
 export const collectionRenameResponseSchema = collectionResponseSchema;
+// As a product delete: only the revision the screen showed, so a delete never removes a collection renamed since.
+export const collectionDeleteRequestSchema = z.object({ revision: revisionSchema }).strict();
+export const collectionDeleteResponseSchema = z.object({ id: z.uuid() }).strict();
 
 export const errorCodes = [
   "signed_out",
@@ -180,10 +183,16 @@ export type ProductDeleteRequest = z.infer<typeof productDeleteRequestSchema>;
 export type ProductDeleteResponse = z.infer<typeof productDeleteResponseSchema>;
 export type CollectionRenameRequest = z.infer<typeof collectionRenameRequestSchema>;
 export type CollectionRenameResponse = z.infer<typeof collectionRenameResponseSchema>;
+export type CollectionDeleteRequest = z.infer<typeof collectionDeleteRequestSchema>;
+export type CollectionDeleteResponse = z.infer<typeof collectionDeleteResponseSchema>;
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;
 
 export function toProductDeleteResponse(result: ProductDeleteResult): ProductDeleteResponse {
   return { id: result.productId };
+}
+
+export function toCollectionDeleteResponse(result: CollectionDeleteResult): CollectionDeleteResponse {
+  return { id: result.collectionId };
 }
 
 export function toCollectionResponse(collection: Collection): CollectionResponse {

@@ -376,6 +376,13 @@ export function createSupabaseLibraryStore(client: SupabaseClient): LibraryStore
         p_name: name,
       })));
     },
+    async deleteCollection({ collectionId, revision }) {
+      const response = readResponse(z.object({ id: z.uuid() }), await rpc("moti_delete_collection", {
+        p_collection_id: collectionId,
+        p_revision: revision,
+      }));
+      return { collectionId: response.id as CollectionId };
+    },
     async exportLibrary() {
       const response = readResponse(backupRowSchema, await rpc("moti_backup"));
       return {

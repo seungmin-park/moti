@@ -1593,7 +1593,8 @@ h1 {
 .retry-error {
   margin: 0 0 16px;
 }
-.delete-product {
+.delete-product,
+.delete-collection {
   border-top: 1px solid var(--line);
   margin-top: 23px;
   padding-top: 14px;
