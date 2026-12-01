@@ -288,8 +288,9 @@ describe("오래된 화면 다시 맞추기", () => {
     const fresh = { products: [lamp, chair], collections: [room] };
     const { state, call } = transition(staleSave().state, { type: "library.settled", outcome: { ok: true, value: fresh } });
     expect(call).toBeNull();
+    // The products' memberships follow the collections the library still has.
     expect(state).toEqual(ready({
-      library: fresh,
+      library: { ...fresh, products: [{ ...lamp, collectionIds: [] }, chair] },
       dialog: {
         kind: "add",
         draft: { ...draft, collectionIds: [room.id] },
@@ -600,6 +601,7 @@ describe("요청 실행", () => {
       changeProduct: vi.fn(async () => ({ ok: true as const, value: { product: lamp } })),
       deleteProduct: vi.fn(async () => ({ ok: true as const, value: { id: lamp.id } })),
       renameCollection: vi.fn(async () => ({ ok: true as const, value: { ...desk, name: "작업 공간", revision: 2 } })),
+      deleteCollection: vi.fn(async () => ({ ok: true as const, value: { id: desk.id } })),
       exportBackup: vi.fn(async () => ({ ok: false as const, failure: unavailable })),
       restore: vi.fn(async () => ({ ok: true as const, value: library })),
       wake: vi.fn(async () => ({ ok: true as const, value: { products: [lamp] } })),
@@ -633,6 +635,9 @@ describe("요청 실행", () => {
     await expect(perform(api, { type: "collection.rename", collectionId: desk.id, body: { revision: 1, name: "작업 공간" } }))
       .resolves.toEqual({ type: "rename.settled", outcome: { ok: true, value: { ...desk, name: "작업 공간", revision: 2 } } });
     expect(api.renameCollection).toHaveBeenCalledWith(desk.id, { revision: 1, name: "작업 공간" });
+    await expect(perform(api, { type: "collection.delete", collectionId: desk.id, body: { revision: 3 } }))
+      .resolves.toEqual({ type: "collection.deleted", collectionId: desk.id, outcome: { ok: true, value: { id: desk.id } } });
+    expect(api.deleteCollection).toHaveBeenCalledWith(desk.id, { revision: 3 });
     await expect(perform(api, { type: "library.poll" })).resolves.toEqual({ type: "poll.settled", outcome: { ok: true, value: library } });
     await expect(perform(api, { type: "library.return" })).resolves.toEqual({ type: "return.settled", outcome: { ok: true, value: library } });
     expect(api.read).toHaveBeenCalledTimes(3);
@@ -1496,6 +1501,130 @@ describe("컬렉션 이름 바꾸기", () => {
     expect(call).toEqual({ type: "library.read" });
     expect(state).toMatchObject({ refreshing: true });
     expect(dialogOf(state)).toEqual(renaming("작업 공간", { error: { field: "collection", message: failure.message } }));
+  });
+});
+
+describe("컬렉션 삭제", () => {
+  const renaming = (overrides: Partial<Extract<ScreenDialog, { kind: "collection" }>> = {}): ScreenDialog =>
+    ({ kind: "collection", renaming: desk.id, name: "Desk", saving: false, error: null, ...overrides });
+  const deleted = (outcome: Extract<ScreenEvent, { type: "collection.deleted" }>["outcome"]): ScreenEvent =>
+    ({ type: "collection.deleted", collectionId: desk.id, outcome });
+  const missing: ApiFailure = { kind: "stale", message: "컬렉션을 찾을 수 없어요. 목록을 새로 불러왔어요." };
+  const conflict: ApiFailure = { kind: "stale", message: "다른 곳에서 먼저 바뀌었어요. 최신 내용을 불러왔어요. 확인 후 다시 삭제해 주세요." };
+  const both = product("66666666-6666-4666-8666-666666666666", "2026-11-12T00:00:00.000Z", [desk.id, room.id]);
+  const filled: LibraryReadResponse = { products: [lamp, chair, both], collections: [desk, room] };
+
+  it("Given 다른 탭이 컬렉션을 지움 When 같은 revision의 상품으로 다시 읽으면 Then 상품 소속에서도 빠져 메모 저장이 지운 컬렉션을 보내지 않는다", () => {
+    // The delete leaves product revisions alone, so the shown product wins the merge; its membership must still drop.
+    const reread: LibraryReadResponse = { products: [lamp, chair, both].map((item) => ({ ...item, collectionIds: item.collectionIds.filter((id) => id !== desk.id) })), collections: [room] };
+    const { state, call } = run(
+      ready({ library: filled, dialog: opened({}, both.id) }),
+      { type: "library.settled", outcome: { ok: true, value: reread } },
+      { type: "detail.edit", field: "note", value: "선물용" },
+      { type: "detail.save", form: "details", today },
+    );
+    expect(productsOf(state).every((item) => !item.collectionIds.includes(desk.id))).toBe(true);
+    expect(JSON.stringify(call)).not.toContain(desk.id);
+    expect(call).toMatchObject({ type: "product.change", productId: both.id });
+  });
+
+  it("Given 이름 바꾸기 창 When 컬렉션 삭제를 누르면 Then 요청하지 않고 창 안에서 확인을 묻고, 취소하면 확인만 닫는다", () => {
+    const asked = transition(ready({ dialog: renaming({ error: { field: null, message: "x" } }) }), { type: "collection.deleteAsk" });
+    expect(asked.call).toBeNull();
+    expect(dialogOf(asked.state)).toEqual(renaming({ deleting: "asking" }));
+    expect(dialogOf(transition(asked.state, { type: "collection.deleteCancel" }).state)).toEqual(renaming());
+  });
+
+  it("Given 새로운 컬렉션 창 When 컬렉션 삭제를 누르면 Then 묻지 않는다", () => {
+    const start = ready({ dialog: { kind: "collection", renaming: null, name: "", saving: false, error: null } });
+    expect(transition(start, { type: "collection.deleteAsk" })).toEqual({ state: start, call: null });
+  });
+
+  it("Given 확인을 묻지 않은 창 When 삭제를 확정하면 Then 요청하지 않는다", () => {
+    const start = ready({ dialog: renaming() });
+    expect(transition(start, { type: "collection.delete" })).toEqual({ state: start, call: null });
+  });
+
+  it("Given 삭제 확인 When 확정하면 Then 화면이 본 컬렉션 revision으로 요청하고 끝날 때까지 닫기·이름 저장·다시 확정을 막는다", () => {
+    const start = ready({ library: { ...library, collections: [{ ...desk, revision: 3 }, room] }, dialog: renaming({ deleting: "asking" }) });
+    const asked = transition(start, { type: "collection.delete" });
+    expect(asked.call).toEqual({ type: "collection.delete", collectionId: desk.id, body: { revision: 3 } });
+    expect(dialogOf(asked.state)).toEqual(renaming({ deleting: "sending" }));
+    for (const event of [
+      { type: "dialog.close" },
+      { type: "collection.deleteCancel" },
+      { type: "collection.delete" },
+      { type: "collection.submit" },
+      { type: "collection.edit", name: "늦은 이름" },
+    ] satisfies ScreenEvent[]) {
+      expect(transition(asked.state, event)).toEqual({ state: asked.state, call: null });
+    }
+  });
+
+  it("Given 이름 저장 중이거나 보관함을 새로 읽는 중이거나 상품을 쓰는 중 When 삭제를 확정하면 Then 요청하지 않는다", () => {
+    for (const start of [
+      ready({ dialog: renaming({ deleting: "asking", saving: true }) }),
+      ready({ dialog: renaming({ deleting: "asking" }), refreshing: true }),
+      ready({ dialog: renaming({ deleting: "asking" }), writing: { productId: lamp.id, intent: "purchase" } }),
+    ]) {
+      expect(transition(start, { type: "collection.delete" }).call).toBeNull();
+    }
+  });
+
+  it("Given 그 컬렉션을 보던 중 삭제 요청 When 성공하면 Then 창을 닫고 컬렉션과 상품의 소속에서 빼고 전체 보기로 돌아가며 알린다", () => {
+    const start = ready({ library: filled, collectionId: desk.id, dialog: renaming({ deleting: "sending" }) });
+    expect(visibleProducts(start.library, "wish", desk.id)).toHaveLength(2);
+
+    const { state, call } = transition(start, deleted({ ok: true, value: { id: desk.id } }));
+
+    expect(call).toBeNull();
+    expect(state).toEqual(ready({
+      library: { products: [{ ...lamp, collectionIds: [] }, chair, { ...both, collectionIds: [room.id] }], collections: [room] },
+      collectionId: null,
+      toast: { kind: "notice", message: "컬렉션을 삭제했어요" },
+    }));
+    expect(visibleToast(state as Ready)).toEqual({ message: "컬렉션을 삭제했어요", undo: false });
+    expect(visibleProducts((state as Ready).library, "wish", null)).toHaveLength(3);
+  });
+
+  it("Given 다른 컬렉션을 보던 중 When 삭제에 성공하면 Then 보던 컬렉션과 상품의 revision은 그대로다", () => {
+    const start = ready({ library: filled, collectionId: room.id, dialog: renaming({ deleting: "sending" }) });
+    const { state } = transition(start, deleted({ ok: true, value: { id: desk.id } }));
+    expect(state).toMatchObject({ collectionId: room.id, dialog: null });
+    expect((state as Ready).library.products.map(({ revision }) => revision)).toEqual([1, 1, 1]);
+  });
+
+  it("Given 다른 곳에서 먼저 바뀐 컬렉션 When 삭제가 거절되면 Then 창에 알리고 확인을 닫은 뒤 다시 읽고 컬렉션은 남긴다", () => {
+    const start = ready({ collectionId: desk.id, dialog: renaming({ deleting: "sending" }) });
+    const { state, call } = transition(start, deleted({ ok: false, failure: conflict }));
+    expect(call).toEqual({ type: "library.read" });
+    expect(dialogOf(state)).toEqual(renaming({ error: { field: null, message: conflict.message } }));
+    expect(state).toMatchObject({ refreshing: true, collectionId: desk.id });
+    expect((state as Ready).library.collections).toEqual([desk, room]);
+  });
+
+  it("Given 이미 지워진 컬렉션 When 삭제가 거절되고 다시 읽은 보관함에 없으면 Then 창을 닫고 전체 보기로 돌아가 같은 안내를 알린다", () => {
+    const start = ready({ collectionId: desk.id, dialog: renaming({ deleting: "sending" }) });
+    const refused = transition(start, deleted({ ok: false, failure: missing }));
+    expect(refused.call).toEqual({ type: "library.read" });
+
+    const { state } = transition(refused.state, {
+      type: "library.settled", outcome: { ok: true, value: { products: [{ ...lamp, collectionIds: [] }, chair], collections: [room] } },
+    });
+
+    expect(state).toMatchObject({ dialog: null, collectionId: null, toast: { kind: "notice", message: missing.message } });
+    expect(visibleToast(state as Ready)).toEqual({ message: missing.message, undo: false });
+  });
+
+  it("Given 삭제 요청 중 When 일시적으로 실패하거나 세션이 끝나면 Then 창에 알리고 다시 물을 수 있게 하거나 로그인으로 보낸다", () => {
+    const start = ready({ dialog: renaming({ deleting: "sending" }) });
+    const failed = transition(start, deleted({ ok: false, failure: unavailable }));
+    expect(failed.call).toBeNull();
+    expect(dialogOf(failed.state)).toEqual(renaming({ error: { field: null, message: unavailable.message } }));
+    expect(dialogOf(transition(failed.state, { type: "collection.deleteAsk" }).state)).toEqual(renaming({ deleting: "asking" }));
+
+    const redirect = { kind: "redirect" as const, to: "/login" };
+    expect(transition(start, deleted({ ok: false, failure: redirect })).state).toEqual({ phase: "leaving", to: "/login" });
   });
 });
 

@@ -12,6 +12,8 @@ import { MAX_BACKUP_BYTES, readLibraryBackup, type BackupCounts, type BackupProb
 import type {
   CollectionCreateRequest,
   CollectionCreateResponse,
+  CollectionDeleteRequest,
+  CollectionDeleteResponse,
   CollectionRenameRequest,
   CollectionRenameResponse,
   CollectionResponse,
@@ -51,7 +53,8 @@ export type BackupStep =
 export type BackupNotice = { kind: "error" | "info"; message: string };
 export type ScreenDialog =
   | { kind: "add"; draft: LinkDraft; saving: boolean; creating: string | null; error: FormError | null }
-  | { kind: "collection"; renaming: string | null; name: string; saving: boolean; error: FormError | null }
+  // `deleting`: the owner pressed 컬렉션 삭제 in the rename dialog; "asking" before anything is sent, "sending" after.
+  | { kind: "collection"; renaming: string | null; name: string; saving: boolean; error: FormError | null; deleting?: "asking" | "sending" }
   // `confirming`: the owner pressed 삭제 and the dialog asks before anything is sent.
   | {
     kind: "detail"; productId: string; arrival: "added" | "duplicate" | null; draft: DetailDraft; notice: DetailNotice | null;
@@ -92,6 +95,7 @@ export type ApiCall =
   | { type: "link.save"; body: LinkSaveRequest }
   | { type: "collection.create"; body: CollectionCreateRequest; from: CollectionFrom }
   | { type: "collection.rename"; collectionId: string; body: CollectionRenameRequest }
+  | { type: "collection.delete"; collectionId: string; body: CollectionDeleteRequest }
   | { type: "metadata.retry"; productId: string; body: MetadataRetryRequest }
   | { type: "product.change"; productId: string; body: ProductChangeRequest }
   | { type: "product.delete"; productId: string; body: ProductDeleteRequest }
@@ -120,6 +124,9 @@ export type ScreenEvent =
   | { type: "rename.open"; collectionId: string }
   | { type: "collection.edit"; name: string }
   | { type: "collection.submit" }
+  | { type: "collection.deleteAsk" }
+  | { type: "collection.deleteCancel" }
+  | { type: "collection.delete" }
   | { type: "detail.open"; productId: string }
   | { type: "detail.edit"; field: DetailField; value: string }
   | { type: "detail.toggle"; collectionId: string }
@@ -149,6 +156,7 @@ export type ScreenEvent =
   | { type: "link.settled"; outcome: ApiOutcome<LinkSaveResponse> }
   | { type: "collection.settled"; from: CollectionFrom; outcome: ApiOutcome<CollectionCreateResponse> }
   | { type: "rename.settled"; outcome: ApiOutcome<CollectionRenameResponse> }
+  | { type: "collection.deleted"; collectionId: string; outcome: ApiOutcome<CollectionDeleteResponse> }
   | { type: "metadata.retry"; productId: string }
   | { type: "metadata.settled"; productId: string; outcome: ApiOutcome<MetadataRetryResponse> }
   | { type: "change.settled"; productId: string; intent: ProductChange["type"]; outcome: ApiOutcome<ProductChangeResponse> }
@@ -198,7 +206,8 @@ function busy(state: Ready): boolean {
   if (dialog.kind === "backup") return ["exporting", "reading", "restoring"].includes(dialog.step.name);
   // The worker key panel may still be writing; closing forgets a secret that arrives later, as the share view does.
   if (dialog.kind === "worker") return false;
-  return dialog.saving || (dialog.kind === "add" && dialog.creating !== null);
+  if (dialog.kind === "collection") return dialog.saving || dialog.deleting === "sending";
+  return dialog.saving || dialog.creating !== null;
 }
 
 function sameName(collections: CollectionResponse[], name: string): CollectionResponse | undefined {
@@ -649,14 +658,22 @@ function withCollection(library: LibraryReadResponse, collection: CollectionResp
 function settledLibrary(state: Ready, library: LibraryReadResponse): Ready {
   const ids = new Set(library.collections.map((collection) => collection.id));
   const shown = new Map(state.library.products.map((product) => [product.id, product]));
+  // A collection deleted elsewhere leaves product revisions alone, so a shown product can win the merge with a
+  // membership the library no longer has; every save would send it and be refused.
   const products = library.products.map((product) => {
     const before = shown.get(product.id);
-    return before ? mergeProduct(before, product) : product;
+    const merged = before ? mergeProduct(before, product) : product;
+    return merged.collectionIds.every((id) => ids.has(id)) ? merged : { ...merged, collectionIds: merged.collectionIds.filter((id) => ids.has(id)) };
   });
   let dialog = state.dialog;
   let toast = state.toast;
   if (dialog?.kind === "add") {
     dialog = { ...dialog, draft: { ...dialog.draft, collectionIds: dialog.draft.collectionIds.filter((id) => ids.has(id)) } };
+  }
+  if (dialog?.kind === "collection" && dialog.renaming !== null && !ids.has(dialog.renaming)) {
+    // The re-read after a refused write found the collection gone: the dialog closes, and its reason stays on screen.
+    if (dialog.error) toast = { kind: "notice", message: dialog.error.message };
+    dialog = null;
   }
   if (dialog?.kind === "detail") {
     const { productId, draft } = dialog;
@@ -733,8 +750,65 @@ function onAdd(state: Ready, dialog: AddDialog, event: ScreenEvent): Transition 
   }
 }
 
+function withoutDeleting({ deleting, ...dialog }: CollectionDialog): CollectionDialog {
+  void deleting;
+  return dialog;
+}
+
+// Only the confirmation step sends the delete, so one press of 컬렉션 삭제 never removes a collection.
+function onCollectionDelete(state: Ready, dialog: CollectionDialog, event: ScreenEvent): Transition {
+  switch (event.type) {
+    case "collection.deleteAsk":
+      if (dialog.renaming === null) return stay(state);
+      return stay({ ...state, dialog: { ...dialog, deleting: "asking", error: null } });
+    case "collection.deleteCancel":
+      return dialog.deleting === "asking" ? stay({ ...state, dialog: withoutDeleting(dialog) }) : stay(state);
+    default: {
+      const target = state.library.collections.find((collection) => collection.id === dialog.renaming);
+      if (dialog.deleting !== "asking" || !target || !canWrite(state)) return stay(state);
+      return {
+        state: { ...state, toast: null, dialog: { ...dialog, deleting: "sending", error: null } },
+        call: { type: "collection.delete", collectionId: target.id, body: { revision: target.revision } },
+      };
+    }
+  }
+}
+
+// The collection's products stay with the revisions they have; only their membership in it goes, as on the server.
+function withoutCollection(library: LibraryReadResponse, collectionId: string): LibraryReadResponse {
+  return {
+    collections: library.collections.filter((collection) => collection.id !== collectionId),
+    products: library.products.map((product) => (product.collectionIds.includes(collectionId)
+      ? { ...product, collectionIds: product.collectionIds.filter((id) => id !== collectionId) }
+      : product)),
+  };
+}
+
+function onCollectionDeleted(state: Ready, collectionId: string, outcome: ApiOutcome<CollectionDeleteResponse>): Transition {
+  const dialog = state.dialog?.kind === "collection" && state.dialog.renaming === collectionId ? state.dialog : null;
+  if (outcome.ok) {
+    return stay({
+      ...state,
+      library: withoutCollection(state.library, collectionId),
+      collectionId: state.collectionId === collectionId ? null : state.collectionId,
+      dialog: dialog ? null : state.dialog,
+      toast: { kind: "notice", message: "컬렉션을 삭제했어요" },
+    });
+  }
+  const { failure } = outcome;
+  if (failure.kind === "redirect") return leave(failure.to);
+  const shownAt: Partial<Ready> = dialog
+    ? { dialog: { ...withoutDeleting(dialog), error: { field: null, message: failure.message } } }
+    : { toast: { kind: "notice", message: failure.message } };
+  if (failure.kind === "stale") return { state: { ...state, ...shownAt, refreshing: true }, call: refresh };
+  return stay({ ...state, ...shownAt });
+}
+
 function onCollection(state: Ready, dialog: CollectionDialog, event: ScreenEvent): Transition {
-  if (dialog.saving) return stay(state);
+  if (dialog.saving || dialog.deleting === "sending") return stay(state);
+  if (event.type === "collection.deleteAsk" || event.type === "collection.deleteCancel" || event.type === "collection.delete") {
+    return onCollectionDelete(state, dialog, event);
+  }
   if (event.type === "collection.edit") return stay({ ...state, dialog: { ...dialog, name: event.name } });
   if (event.type !== "collection.submit") return stay(state);
   const reject = (message: string) => stay({ ...state, dialog: { ...dialog, error: { field: "collection", message } } });
@@ -1018,6 +1092,8 @@ function onReady(state: Ready, event: ScreenEvent): Transition {
       }
       return leaveOrStay(state, event.outcome.failure);
     }
+    case "collection.deleted":
+      return onCollectionDeleted(state, event.collectionId, event.outcome);
     case "rename.settled": {
       const renaming = dialog?.kind === "collection" && dialog.renaming !== null ? dialog : null;
       if (event.outcome.ok) {
@@ -1088,6 +1164,8 @@ export async function perform(api: LibraryApi, call: ApiCall): Promise<ScreenEve
         intent: call.body.change.type,
         outcome: await api.changeProduct(call.productId, call.body),
       };
+    case "collection.delete":
+      return { type: "collection.deleted", collectionId: call.collectionId, outcome: await api.deleteCollection(call.collectionId, call.body) };
     case "product.delete":
       return { type: "delete.settled", productId: call.productId, outcome: await api.deleteProduct(call.productId, call.body) };
     case "picture.paste":

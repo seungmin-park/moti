@@ -28,6 +28,7 @@ import {
 import { seoulToday } from "../../wishlist/product-fields";
 import {
   toCollectionCreateCommand,
+  toCollectionDeleteCommand,
   toCollectionRenameCommand,
   toLibraryRestoreCommand,
   toLinkSaveCommand,
@@ -51,12 +52,14 @@ import {
 import {
   MAX_PICTURE_PASTE_BYTES,
   collectionCreateRequestSchema,
+  collectionDeleteRequestSchema,
   collectionRenameRequestSchema,
   linkSaveRequestSchema,
   metadataRetryRequestSchema,
   metadataWakeRequestSchema,
   productChangeRequestSchema,
   productDeleteRequestSchema,
+  toCollectionDeleteResponse,
   toCollectionResponse,
   toLibraryReadResponse,
   toLinkSaveResponse,
@@ -166,9 +169,9 @@ function json(status: number, body: unknown): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
-function failure(code: ErrorCode, message = errorMessages[code], field?: string): Response {
+function failure(code: ErrorCode, message = errorMessages[code], field?: string, status = errorStatus[code]): Response {
   const body: ErrorResponse = { error: code, message, ...(field && { field }) };
-  return json(errorStatus[code], body);
+  return json(status, body);
 }
 
 type Allowed = Pick<
@@ -264,6 +267,21 @@ export function createLibraryHandlers(context: (request: Request) => Promise<Lib
       if (collectionRenameRequest instanceof Response) return collectionRenameRequest;
       const collection = await service.renameCollection(toCollectionRenameCommand(collectionId, collectionRenameRequest));
       return json(200, toCollectionResponse(collection));
+    }, { write: true }),
+    // The collection is the resource the path names, not a choice in the body, so its absence is 404 here, not 422.
+    deleteCollection: handle<CollectionRoute>(async ({ service }, request, route) => {
+      const { collectionId } = await route.params;
+      const collectionDeleteRequest = await readRequest(request, (value) => collectionDeleteRequestSchema.parse(value));
+      if (collectionDeleteRequest instanceof Response) return collectionDeleteRequest;
+      const command = toCollectionDeleteCommand(collectionId, collectionDeleteRequest);
+      try {
+        return json(200, toCollectionDeleteResponse(await service.deleteCollection(command)));
+      } catch (error) {
+        if (error instanceof LibraryError && error.code === "collection_missing") {
+          return failure("collection_missing", "컬렉션을 찾을 수 없어요.", undefined, 404);
+        }
+        throw error;
+      }
     }, { write: true }),
     patchProduct: handle<ProductRoute>(async ({ service }, request, route) => {
       const { productId } = await route.params;

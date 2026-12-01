@@ -122,7 +122,9 @@ function ScreenDialogs({ state, send }: { state: Ready; send: Send }) {
         renaming={dialog.renaming !== null}
         name={dialog.name}
         saving={dialog.saving}
+        deleting={dialog.deleting ?? null}
         refreshing={state.refreshing}
+        writing={state.writing !== null}
         error={dialog.error}
         send={send}
       />

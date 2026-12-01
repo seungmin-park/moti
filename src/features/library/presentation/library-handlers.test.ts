@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { Access } from "../../auth/domain/access";
 import {
   toLinkSaveCommand,
+  type CollectionDeleteCommand,
+  type CollectionDeleteResult,
   type LibraryRestoreResult,
   type PictureViewResult,
   type ProductDeleteCommand,
@@ -51,6 +53,7 @@ import {
   metadataWakeResponseSchema,
   productChangeResponseSchema,
   productDeleteResponseSchema,
+  collectionDeleteResponseSchema,
 } from "./library-dto";
 
 const origin = "https://moti.test";
@@ -140,6 +143,7 @@ function given(access: Access) {
     changeProduct: vi.fn(async (): Promise<Product> => product),
     deleteProduct: vi.fn(async (command: ProductDeleteCommand): Promise<ProductDeleteResult> => ({ productId: command.productId })),
     renameCollection: vi.fn(async (): Promise<Collection> => collection),
+    deleteCollection: vi.fn(async (command: CollectionDeleteCommand): Promise<CollectionDeleteResult> => ({ collectionId: command.collectionId })),
     exportLibrary: vi.fn(async (): Promise<LibraryBackup> => backup),
     restoreLibrary: vi.fn(async (): Promise<LibraryRestoreResult> => ({ library: { products: [product], collections: [collection] }, replacedPictures: [] })),
   };
@@ -906,6 +910,123 @@ describe("PATCH /api/collections/{collectionId}", () => {
     const response = await handlers.patchCollection(...patch({ revision: 1, name: "책상" }));
     expect(response.status).toBe(401);
     expect(service.renameCollection).not.toHaveBeenCalled();
+  });
+});
+
+describe("DELETE /api/collections/{collectionId}", () => {
+  const collectionId = collection.id;
+  const remove = (body: unknown, headers: Record<string, string> = {}, id: string = collectionId) =>
+    [new Request(`${origin}/api/collections/${id}`, {
+      method: "DELETE",
+      headers: { origin, "content-type": "application/json", ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }), { params: Promise.resolve({ collectionId: id }) }] as const;
+
+  it("Given 화면이 본 revision When 컬렉션을 삭제하면 Then 200과 지운 컬렉션 id를 돌려주고 소문자 id로 서비스를 부른다", async () => {
+    const { handlers, service } = given(allowed);
+
+    const response = await handlers.deleteCollection(...remove({ revision: 2 }, {}, collectionId.toUpperCase()));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(collectionDeleteResponseSchema.parse(await response.json())).toEqual({ id: collectionId });
+    expect(service.deleteCollection).toHaveBeenCalledExactlyOnceWith({ collectionId, revision: 2 });
+  });
+
+  it.each([
+    ["깨진 JSON", "{"],
+    ["빈 본문", ""],
+    ["revision 누락", {}],
+    ["알 수 없는 필드", { revision: 1, name: "책상" }],
+    ["0 revision", { revision: 0 }],
+    ["소수 revision", { revision: 1.5 }],
+    ["문자열 revision", { revision: "1" }],
+    ["저장할 수 있는 범위를 넘는 revision", { revision: 2147483648 }],
+  ])("Given %s When 컬렉션을 삭제하면 Then 400이고 서비스를 부르지 않는다", async (_, body) => {
+    const { handlers, service } = given(allowed);
+    const response = await handlers.deleteCollection(...remove(body));
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).error).toBe("invalid_input");
+    expect(service.deleteCollection).not.toHaveBeenCalled();
+  });
+
+  it("Given UUID가 아닌 컬렉션 When 삭제하면 Then 필드 없는 400이고 서비스를 부르지 않는다", async () => {
+    const { handlers, service } = given(allowed);
+    const response = await handlers.deleteCollection(...remove({ revision: 1 }, {}, "desk"));
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).field).toBeUndefined();
+    expect(service.deleteCollection).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["revision_conflict", 409],
+    ["collection_missing", 404],
+    ["invalid_input", 400],
+    ["storage_unavailable", 503],
+  ] as const)("Given 저장소가 %s로 거절 When 컬렉션을 삭제하면 Then %i이다", async (code, status) => {
+    const { handlers, service } = given(allowed);
+    service.deleteCollection.mockRejectedValueOnce(new LibraryError(code, "거절"));
+    const response = await handlers.deleteCollection(...remove({ revision: 1 }));
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect((await errorOf(response)).error).toBe(code);
+  });
+
+  it("Given 없는 컬렉션 When 삭제하면 Then 404의 문구는 고를 컬렉션이 아니라 대상 컬렉션이 없다고 말한다", async () => {
+    const { handlers, service } = given(allowed);
+    service.deleteCollection.mockRejectedValueOnce(new LibraryError("collection_missing", "선택한 컬렉션을 찾을 수 없어요."));
+    const response = await handlers.deleteCollection(...remove({ revision: 1 }));
+    expect(await errorOf(response)).toEqual({ error: "collection_missing", message: "컬렉션을 찾을 수 없어요." });
+  });
+
+  it("Given 다른 출처의 요청 When 컬렉션을 삭제하면 Then 403이고 세션과 서비스를 건드리지 않는다", async () => {
+    const { handlers, service, signOut } = given(allowed);
+    const response = await handlers.deleteCollection(...remove({ revision: 1 }, { origin: "https://evil.test" }));
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).error).toBe("cross_origin");
+    expect(service.deleteCollection).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ kind: "signed_out" } as Access, 401, "signed_out"],
+    [{ kind: "unconfigured" } as Access, 503, "unconfigured"],
+  ])("Given 거절된 접근 %# When 컬렉션을 삭제하면 Then 서비스를 부르지 않는다", async (access, status, code) => {
+    const { handlers, service } = given(access);
+    const response = await handlers.deleteCollection(...remove({ revision: 1 }));
+    expect(response.status).toBe(status);
+    expect((await errorOf(response)).error).toBe(code);
+    expect(service.deleteCollection).not.toHaveBeenCalled();
+  });
+
+  it("Given 다른 Google 계정 When 컬렉션을 삭제하면 Then 403이고 세션을 한 번 종료한다", async () => {
+    const { handlers, service, signOut } = given({ kind: "forbidden" });
+    const response = await handlers.deleteCollection(...remove({ revision: 1 }));
+    expect(response.status).toBe(403);
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(service.deleteCollection).not.toHaveBeenCalled();
+  });
+
+  it("Given 허용 계정이지만 DB가 소유자를 거절 When 컬렉션을 삭제하면 Then 403이고 세션을 종료한다", async () => {
+    const { handlers, service, signOut } = given(allowed);
+    service.deleteCollection.mockRejectedValueOnce(new LibraryError("unauthorized", "denied"));
+    const response = await handlers.deleteCollection(...remove({ revision: 1 }));
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).error).toBe("forbidden");
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it("Given JSON이 아닌 본문 When 컬렉션을 삭제하면 Then 415이고 서비스를 부르지 않는다", async () => {
+    const { handlers, service } = given(allowed);
+    expect((await handlers.deleteCollection(...remove({ revision: 1 }, { "content-type": "text/plain" }))).status).toBe(415);
+    expect(service.deleteCollection).not.toHaveBeenCalled();
+  });
+
+  it("Given 16KiB를 넘는 본문 When 컬렉션을 삭제하면 Then 413이고 서비스를 부르지 않는다", async () => {
+    const { handlers, service } = given(allowed);
+    const response = await handlers.deleteCollection(...remove(JSON.stringify({ revision: 1, padding: "x".repeat(17 * 1024) })));
+    expect(response.status).toBe(413);
+    expect(service.deleteCollection).not.toHaveBeenCalled();
   });
 });
 

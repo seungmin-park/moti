@@ -77,7 +77,7 @@ describe("실제 DB 소유자 경계", () => {
        where n.nspname = 'public' and p.proname like 'moti_%'`,
     );
     expect(functions.rows.map((row) => row.proname).toSorted()).toEqual([
-      "moti_backup", "moti_create_collection", "moti_delete_product", "moti_edit_product", "moti_metadata_claim", "moti_metadata_complete", "moti_metadata_fail",
+      "moti_backup", "moti_create_collection", "moti_delete_collection", "moti_delete_product", "moti_edit_product", "moti_metadata_claim", "moti_metadata_complete", "moti_metadata_fail",
       "moti_metadata_retry", "moti_metadata_wake", "moti_picture_locate", "moti_picture_orphans", "moti_picture_paste", "moti_picture_paste_clear", "moti_picture_paste_reserve", "moti_purchase_product",
       "moti_record_purchase", "moti_rename_collection", "moti_restore_library", "moti_return_to_wish", "moti_save_link", "moti_set_wish_price", "moti_share_add",
       "moti_share_key_issue", "moti_share_key_read", "moti_share_key_revoke", "moti_snapshot",
@@ -95,6 +95,38 @@ describe("실제 DB 소유자 경계", () => {
       expect(row).toMatchObject({ rolbypassrls: false, rolsuper: false, prosecdef: true, anon_execute: keyOnly, authenticated_execute: !keyOnly });
       expect(tables.rows.every((table) => table.owner !== row.owner)).toBe(true);
     }
+  });
+
+  it("컬렉션 삭제 RPC는 RPC 역할이 소유한 security definer이고 로그인 세션만 실행하며 PUBLIC·anon·service_role에는 권한이 없다", async () => {
+    const { rows } = await fixture.admin.query(
+      `select r.rolname as owner, p.prosecdef, p.proconfig,
+       exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0) as public,
+       has_function_privilege('anon', p.oid, 'execute') as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+       has_function_privilege('service_role', p.oid, 'execute') as service_role
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_roles r on r.oid = p.proowner
+       where n.nspname = 'public' and p.proname = 'moti_delete_collection'`,
+    );
+    expect(rows).toEqual([{
+      owner: "moti_rpc", prosecdef: true, proconfig: ["search_path=\"\""],
+      public: false, anon: false, authenticated: true, service_role: false,
+    }]);
+    const inner = await fixture.admin.query(
+      `select has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+       has_function_privilege('anon', p.oid, 'execute') as anon,
+       has_function_privilege('moti_rpc', p.oid, 'execute') as rpc
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'moti' and p.proname = 'delete_collection'`,
+    );
+    expect(inner.rows).toEqual([{ authenticated: false, anon: false, rpc: true }]);
+  });
+
+  it.each(["anonymous", "stranger"] as const)("%s의 컬렉션 삭제는 거절되고 소유자의 컬렉션은 남는다", async (who) => {
+    const desk = await createSupabaseLibraryStore(fixture.owner.client).createCollection({ name: "책상" });
+    const client = who === "anonymous" ? fixture.anonymous : fixture.stranger.client;
+    const response = await client.rpc("moti_delete_collection", { p_collection_id: desk.id, p_revision: 1 });
+    expect(response.error?.code).toBe(who === "anonymous" ? "42501" : "M0001");
+    const left = await fixture.admin.query("select count(*)::int as count from moti.collections where id = $1", [desk.id]);
+    expect(left.rows).toEqual([{ count: 1 }]);
   });
 
   it("RPC 역할로 직접 읽거나 써도 다른 소유자의 행에는 RLS가 적용된다", async () => {

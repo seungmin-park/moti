@@ -40,6 +40,8 @@
 
 열어 둔 탭이 단축어로 담은 상품을 새로고침해야 보이던 문제로 `feat/return-refresh`(`main` 120ba6f에서 시작)를 만들었다. 탭이 3초 넘게 가려졌다가 다시 보이면 쓰는 중이 아니고 입력 창(상세·링크 추가·컬렉션)이 닫혀 있을 때 보관함을 다시 읽고 깨운다. 화면 상태의 새 사건 `return`·`return.settled`와 훅의 가려진 시각만 바뀌었고 서버·마이그레이션·API 계약은 그대로다. 로컬 `npm run verify` 종료 0(단위 1,771, persistence 371, service 72, HTTP 68, 브라우저 86, ui 50). 실제 iPhone Safari의 `visibilitychange`는 확인하지 않았다([변경 기록](changes/return-refresh.md)).
 
+컬렉션을 만들고 이름만 바꿀 수 있어 쓸모없어진 컬렉션(상세에서 만들고 저장하지 않은 빈 컬렉션 포함)을 지울 방법이 복원뿐이던 문제로 `feat/collection-delete`(`main` d5b50cc에서 시작)를 만들었다. 상품 삭제와 같은 틀이다. 새 마이그레이션 `20261125000000_collection_delete.sql`의 RPC `moti_delete_collection`이 `M0002`·`M0003`(이름 바꾸기와 같은 "컬렉션 없음")·`M0008` 순으로 검사하고 화면이 본 revision의 컬렉션을 지운다. 소속은 기존 외래키 cascade로 빠지고 상품과 상품의 revision은 그대로다. HTTP는 `DELETE /api/collections/{collectionId}`(본문 `{ revision }`, 200 `{ id }`, 없는 컬렉션 404)이고 화면은 이름 바꾸기 창의 "컬렉션 삭제"와 창 안의 확인이다. 로컬 `npm run verify` 종료 0(단위 1,830, persistence 389, service 77, HTTP 76, 브라우저 92, `tests/ui` 50). **운영 DB에 이 마이그레이션을 먼저 적용한 뒤 병합해야 한다.** 병합으로 배포된 화면이 RPC 없는 운영 DB를 부르면 "삭제하기"가 `PGRST202`로 실패해 503이 된다. 운영 DB·CI·실제 iPhone은 아직 확인하지 않았다. 상세 기록은 `docs/changes/collection-delete.md`에 있다.
+
 ## 확인된 UI 검증
 
 lint·typecheck·build 통과. 순수 단위 33개와 최종 headed Playwright 40개가 통과했다. PC Chromium과 iPhone 크기 WebKit에서 실행했다. 실제 iPhone·물리 IME는 미검증이다. 두 화면 크기의 28개 상태에서 초록 UI 스타일·가로 넘침·페이지 오류가 없고 정렬 메뉴·컬렉션 선택 창의 axe 위반은 0개다. 상세 증거는 `docs/changes/controls.md`와 `docs/evidence/controls`에 있다.

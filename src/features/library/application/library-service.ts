@@ -1,5 +1,6 @@
 import type {
   CollectionCreateCommand,
+  CollectionDeleteCommand,
   CollectionRenameCommand,
   LibraryRestoreCommand,
   LinkSaveCommand,
@@ -18,6 +19,7 @@ export function createLibraryService(store: LibraryStore) {
     changeProduct: (command: ProductChangeCommand) => store.changeProduct(command),
     deleteProduct: (command: ProductDeleteCommand) => store.deleteProduct(command),
     renameCollection: (command: CollectionRenameCommand) => store.renameCollection(command),
+    deleteCollection: (command: CollectionDeleteCommand) => store.deleteCollection(command),
     exportLibrary: () => store.exportLibrary(),
     restoreLibrary: (command: LibraryRestoreCommand) => store.restoreLibrary(command),
   };
