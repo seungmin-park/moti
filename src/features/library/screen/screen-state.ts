@@ -658,9 +658,12 @@ function withCollection(library: LibraryReadResponse, collection: CollectionResp
 function settledLibrary(state: Ready, library: LibraryReadResponse): Ready {
   const ids = new Set(library.collections.map((collection) => collection.id));
   const shown = new Map(state.library.products.map((product) => [product.id, product]));
+  // A collection deleted elsewhere leaves product revisions alone, so a shown product can win the merge with a
+  // membership the library no longer has; every save would send it and be refused.
   const products = library.products.map((product) => {
     const before = shown.get(product.id);
-    return before ? mergeProduct(before, product) : product;
+    const merged = before ? mergeProduct(before, product) : product;
+    return merged.collectionIds.every((id) => ids.has(id)) ? merged : { ...merged, collectionIds: merged.collectionIds.filter((id) => ids.has(id)) };
   });
   let dialog = state.dialog;
   let toast = state.toast;

@@ -288,8 +288,9 @@ describe("오래된 화면 다시 맞추기", () => {
     const fresh = { products: [lamp, chair], collections: [room] };
     const { state, call } = transition(staleSave().state, { type: "library.settled", outcome: { ok: true, value: fresh } });
     expect(call).toBeNull();
+    // The products' memberships follow the collections the library still has.
     expect(state).toEqual(ready({
-      library: fresh,
+      library: { ...fresh, products: [{ ...lamp, collectionIds: [] }, chair] },
       dialog: {
         kind: "add",
         draft: { ...draft, collectionIds: [room.id] },
@@ -1512,6 +1513,20 @@ describe("컬렉션 삭제", () => {
   const conflict: ApiFailure = { kind: "stale", message: "다른 곳에서 먼저 바뀌었어요. 최신 내용을 불러왔어요. 확인 후 다시 삭제해 주세요." };
   const both = product("66666666-6666-4666-8666-666666666666", "2026-11-12T00:00:00.000Z", [desk.id, room.id]);
   const filled: LibraryReadResponse = { products: [lamp, chair, both], collections: [desk, room] };
+
+  it("Given 다른 탭이 컬렉션을 지움 When 같은 revision의 상품으로 다시 읽으면 Then 상품 소속에서도 빠져 메모 저장이 지운 컬렉션을 보내지 않는다", () => {
+    // The delete leaves product revisions alone, so the shown product wins the merge; its membership must still drop.
+    const reread: LibraryReadResponse = { products: [lamp, chair, both].map((item) => ({ ...item, collectionIds: item.collectionIds.filter((id) => id !== desk.id) })), collections: [room] };
+    const { state, call } = run(
+      ready({ library: filled, dialog: opened({}, both.id) }),
+      { type: "library.settled", outcome: { ok: true, value: reread } },
+      { type: "detail.edit", field: "note", value: "선물용" },
+      { type: "detail.save", form: "details", today },
+    );
+    expect(productsOf(state).every((item) => !item.collectionIds.includes(desk.id))).toBe(true);
+    expect(JSON.stringify(call)).not.toContain(desk.id);
+    expect(call).toMatchObject({ type: "product.change", productId: both.id });
+  });
 
   it("Given 이름 바꾸기 창 When 컬렉션 삭제를 누르면 Then 요청하지 않고 창 안에서 확인을 묻고, 취소하면 확인만 닫는다", () => {
     const asked = transition(ready({ dialog: renaming({ error: { field: null, message: "x" } }) }), { type: "collection.deleteAsk" });
