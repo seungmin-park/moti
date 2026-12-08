@@ -1,0 +1,155 @@
+# 컬렉션 삭제 Red (feat/collection-delete, base d5b50cc)
+
+단위 Red (2026-12-01T18:54:36.007Z, src/features/library): 56개 실패, 1083개 통과
+src/features/library/application/commands.test.ts > 컬렉션 삭제 명령 > 컬렉션은 소문자로, 화면이 본 revision은 그대로 담는다
+    TypeError: (0 , __vite_ssr_import_2__.toCollectionDeleteCommand) is not a function
+src/features/library/application/commands.test.ts > 컬렉션 삭제 명령 > 화면이 본 revision 0가 범위를 벗어나면 필드 없는 입력 오류다
+    AssertionError: expected error to match asymmetric matcher
+src/features/library/application/commands.test.ts > 컬렉션 삭제 명령 > 화면이 본 revision 1.5가 범위를 벗어나면 필드 없는 입력 오류다
+    AssertionError: expected error to match asymmetric matcher
+src/features/library/application/commands.test.ts > 컬렉션 삭제 명령 > 화면이 본 revision 2147483648가 범위를 벗어나면 필드 없는 입력 오류다
+    AssertionError: expected error to match asymmetric matcher
+src/features/library/application/commands.test.ts > 컬렉션 삭제 명령 > 화면이 본 revision NaN가 범위를 벗어나면 필드 없는 입력 오류다
+    AssertionError: expected error to match asymmetric matcher
+src/features/library/application/commands.test.ts > 컬렉션 삭제 명령 > UUID가 아닌 컬렉션은 필드 없는 입력 오류다
+    AssertionError: expected error to match asymmetric matcher
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 signed_out 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'signed_out')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 forbidden 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'forbidden')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 unconfigured 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'unconfigured')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 storage_unavailable 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'storage_unavailable')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 cross_origin 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'cross_origin')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 unsupported_media_type 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'unsupported_media_type')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 payload_too_large 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'payload_too_large')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 invalid_input 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'invalid_input')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 collection_missing 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'collection_missing')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 collection_duplicate 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'collection_duplicate')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 identity_conflict 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'identity_conflict')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 product_missing 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'product_missing')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 metadata_not_retryable 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'metadata_not_retryable')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 revision_conflict 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'revision_conflict')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 picture_missing 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'picture_missing')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 share_key_missing 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'share_key_missing')
+src/features/library/screen/library-api.test.ts > API 오류 응답의 화면 결과 > Given collection.delete의 worker_key_missing 응답 When 결과로 바꾸면 Then 정한 화면 결과가 된다
+    TypeError: Cannot read properties of undefined (reading 'worker_key_missing')
+src/features/library/screen/library-api.test.ts > 보관함 API 클라이언트 > Given 컬렉션 삭제 When 요청하면 Then 컬렉션 경로에 DELETE로 revision만 보내고 200 id를 돌려준다
+    TypeError: api.deleteCollection is not a function
+src/features/library/screen/library-api.test.ts > 보관함 API 클라이언트 > Given 컬렉션 삭제에 계약과 다른 200 본문 When 요청하면 Then 연결 안내로 실패한다
+    TypeError: api.deleteCollection is not a function
+src/features/library/screen/screen-state.test.ts > 요청 실행 > Given 각 요청 When 실행하면 Then 해당 API를 부르고 결과 이벤트로 돌려준다
+    Error: expected undefined to deeply equal { type: 'collection.deleted', …(2) }
+src/features/library/screen/screen-state.test.ts > 컬렉션 삭제 > Given 이름 바꾸기 창 When 컬렉션 삭제를 누르면 Then 요청하지 않고 창 안에서 확인을 묻고, 취소하면 확인만 닫는다
+    AssertionError: expected { kind: 'collection', …(4) } to deeply equal { kind: 'collection', …(5) }
+src/features/library/screen/screen-state.test.ts > 컬렉션 삭제 > Given 삭제 확인 When 확정하면 Then 화면이 본 컬렉션 revision으로 요청하고 끝날 때까지 닫기·이름 저장·다시 확정을 막는다
+    AssertionError: expected null to deeply equal { type: 'collection.delete', …(2) }
+src/features/library/screen/screen-state.test.ts > 컬렉션 삭제 > Given 그 컬렉션을 보던 중 삭제 요청 When 성공하면 Then 창을 닫고 컬렉션과 상품의 소속에서 빼고 전체 보기로 돌아가며 알린다
+    AssertionError: expected { phase: 'ready', …(9) } to deeply equal { phase: 'ready', …(9) }
+src/features/library/screen/screen-state.test.ts > 컬렉션 삭제 > Given 다른 컬렉션을 보던 중 When 삭제에 성공하면 Then 보던 컬렉션과 상품의 revision은 그대로다
+    AssertionError: expected { phase: 'ready', …(9) } to match object { …(2) }
+src/features/library/screen/screen-state.test.ts > 컬렉션 삭제 > Given 다른 곳에서 먼저 바뀐 컬렉션 When 삭제가 거절되면 Then 창에 알리고 확인을 닫은 뒤 다시 읽고 컬렉션은 남긴다
+    AssertionError: expected null to deeply equal { type: 'library.read' }
+src/features/library/screen/screen-state.test.ts > 컬렉션 삭제 > Given 이미 지워진 컬렉션 When 삭제가 거절되고 다시 읽은 보관함에 없으면 Then 창을 닫고 전체 보기로 돌아가 같은 안내를 알린다
+    AssertionError: expected null to deeply equal { type: 'library.read' }
+src/features/library/screen/screen-state.test.ts > 컬렉션 삭제 > Given 삭제 요청 중 When 일시적으로 실패하거나 세션이 끝나면 Then 창에 알리고 다시 물을 수 있게 하거나 로그인으로 보낸다
+    AssertionError: expected { kind: 'collection', …(5) } to deeply equal { kind: 'collection', …(4) }
+src/features/library/presentation/api-document.test.ts > API 문서 > 컬렉션 삭제는 컬렉션 경로의 DELETE로 revision만 담은 본문과 200·400·404·409 응답을 문서에 남긴다
+    TypeError: Cannot read properties of undefined (reading 'parameters')
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 화면이 본 revision When 컬렉션을 삭제하면 Then 200과 지운 컬렉션 id를 돌려주고 소문자 id로 서비스를 부른다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 깨진 JSON When 컬렉션을 삭제하면 Then 400이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 빈 본문 When 컬렉션을 삭제하면 Then 400이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given revision 누락 When 컬렉션을 삭제하면 Then 400이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 알 수 없는 필드 When 컬렉션을 삭제하면 Then 400이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 0 revision When 컬렉션을 삭제하면 Then 400이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 소수 revision When 컬렉션을 삭제하면 Then 400이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 문자열 revision When 컬렉션을 삭제하면 Then 400이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 저장할 수 있는 범위를 넘는 revision When 컬렉션을 삭제하면 Then 400이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given UUID가 아닌 컬렉션 When 삭제하면 Then 필드 없는 400이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 저장소가 revision_conflict로 거절 When 컬렉션을 삭제하면 Then 409이다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 저장소가 collection_missing로 거절 When 컬렉션을 삭제하면 Then 404이다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 저장소가 invalid_input로 거절 When 컬렉션을 삭제하면 Then 400이다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 저장소가 storage_unavailable로 거절 When 컬렉션을 삭제하면 Then 503이다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 없는 컬렉션 When 삭제하면 Then 404의 문구는 고를 컬렉션이 아니라 대상 컬렉션이 없다고 말한다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 다른 출처의 요청 When 컬렉션을 삭제하면 Then 403이고 세션과 서비스를 건드리지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 거절된 접근 0 When 컬렉션을 삭제하면 Then 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 거절된 접근 1 When 컬렉션을 삭제하면 Then 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 다른 Google 계정 When 컬렉션을 삭제하면 Then 403이고 세션을 한 번 종료한다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 허용 계정이지만 DB가 소유자를 거절 When 컬렉션을 삭제하면 Then 403이고 세션을 종료한다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given JSON이 아닌 본문 When 컬렉션을 삭제하면 Then 415이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+src/features/library/presentation/library-handlers.test.ts > DELETE /api/collections/{collectionId} > Given 16KiB를 넘는 본문 When 컬렉션을 삭제하면 Then 413이고 서비스를 부르지 않는다
+    TypeError: handlers.deleteCollection is not a function
+
+실제 DB Red (npm run test:database, 마이그레이션·저장소·명령 없음): persistence·service 22개 실패, 444개 통과. 마이그레이션이 없어 PostgREST가 PGRST202를 돌려주거나 명령 함수가 없다. 외래키 cascade 확인은 기존 스키마를 확인하는 검사라 Red 때도 통과했다.
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > revision -1는 M0002이고 지우지 않는다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > revision 0는 M0002이고 지우지 않는다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > revision null는 M0002이고 지우지 않는다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > 같은 revision으로 동시에 8번 지우면 하나만 성공하고 나머지는 M0003이다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > 다른 곳에서 이름이 바뀐 컬렉션을 오래된 revision으로 지우면 M0008이고 지우지 않으며, 최신 revision이면 지운다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > 삭제와 이름 바꾸기를 같은 revision으로 동시에 6쌍 보내도 교착 없이 한쪽만 이긴다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > 없는 컬렉션, 이미 지운 컬렉션, 다른 소유자의 컬렉션은 M0003이고 다른 소유자의 컬렉션은 그대로다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > 지운 뒤 같은 이름으로 다시 만들면 새 id·revision 1의 빈 컬렉션이 된다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > 지운 컬렉션은 백업 파일의 컬렉션과 상품 소속에서도 빠진다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > 지운 컬렉션을 담은 채 상품을 고치면 M0003이고 상품은 바뀌지 않는다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제 > 화면이 본 revision으로 지우면 컬렉션과 그 소속만 사라지고 상품·다른 소속은 남으며 id를 돌려준다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제의 소유자 경계 > anonymous는 삭제 RPC를 실행하지 못하고 컬렉션과 소속이 남는다
+tests/persistence/collection-delete.test.ts > 컬렉션 삭제의 소유자 경계 > stranger는 삭제 RPC를 실행하지 못하고 컬렉션과 소속이 남는다
+tests/persistence/library-security.test.ts > 실제 DB 소유자 경계 > anonymous의 컬렉션 삭제는 거절되고 소유자의 컬렉션은 남는다
+tests/persistence/library-security.test.ts > 실제 DB 소유자 경계 > stranger의 컬렉션 삭제는 거절되고 소유자의 컬렉션은 남는다
+tests/persistence/library-security.test.ts > 실제 DB 소유자 경계 > 모든 저장 테이블에 FORCE RLS를 두고 RPC는 별도의 비우회 역할로 실행한다
+tests/persistence/library-security.test.ts > 실제 DB 소유자 경계 > 컬렉션 삭제 RPC는 RPC 역할이 소유한 security definer이고 로그인 세션만 실행하며 PUBLIC·anon·service_role에는 권한이 없다
+tests/service/collection-delete.test.ts > 실제 저장소를 쓰는 컬렉션 삭제 서비스 > 다른 곳에서 이름이 바뀐 컬렉션을 오래된 revision으로 지우면 revision_conflict이고 컬렉션은 남는다
+tests/service/collection-delete.test.ts > 실제 저장소를 쓰는 컬렉션 삭제 서비스 > 이미 지운 컬렉션을 다시 지우면 collection_missing이다
+tests/service/collection-delete.test.ts > 실제 저장소를 쓰는 컬렉션 삭제 서비스 > 지운 뒤에도 소속이던 상품은 화면이 본 revision으로 고치고, 지운 컬렉션을 담아 고치면 collection_missing이다
+tests/service/collection-delete.test.ts > 실제 저장소를 쓰는 컬렉션 삭제 서비스 > 컬렉션을 지우면 새로 읽은 보관함에서 컬렉션과 그 소속만 사라지고 상품과 revision은 남는다
+tests/service/collection-delete.test.ts > 실제 저장소를 쓰는 컬렉션 삭제 서비스 > 허용하지 않은 사용자는 서비스에서도 컬렉션을 지우지 못한다
+
+실제 HTTP Red (npm run test:database, DB·저장소·서비스·처리기를 구현하고 경로 src/app/api/collections/[collectionId]/route.ts에 DELETE를 내보내지 않은 빌드): persistence 389개·service 77개 통과 뒤 HTTP 8개 실패, 68개 통과. 모두 405(Method Not Allowed)다.
+tests/http/collection-delete.test.ts > 실제 HTTP 컬렉션 삭제 > Given 0 revision When DELETE하면 Then 계약에 맞는 오류이고 컬렉션을 지우지 않는다
+tests/http/collection-delete.test.ts > 실제 HTTP 컬렉션 삭제 > Given 16KiB를 넘는 본문 When DELETE하면 Then 계약에 맞는 오류이고 컬렉션을 지우지 않는다
+tests/http/collection-delete.test.ts > 실제 HTTP 컬렉션 삭제 > Given JSON이 아닌 본문 When DELETE하면 Then 계약에 맞는 오류이고 컬렉션을 지우지 않는다
+tests/http/collection-delete.test.ts > 실제 HTTP 컬렉션 삭제 > Given revision 없는 본문 When DELETE하면 Then 계약에 맞는 오류이고 컬렉션을 지우지 않는다
+tests/http/collection-delete.test.ts > 실제 HTTP 컬렉션 삭제 > 다른 곳에서 이름이 바뀐 컬렉션을 오래된 revision으로 지우면 409 revision_conflict이고, 지운 컬렉션을 다시 지우면 404 collection_missing이다
+tests/http/collection-delete.test.ts > 실제 HTTP 컬렉션 삭제 > 다른 출처의 DELETE는 소유자 세션이어도 403이고, 세션 없는 DELETE는 401이며 컬렉션은 남는다
+tests/http/collection-delete.test.ts > 실제 HTTP 컬렉션 삭제 > 소유자가 화면이 본 revision으로 DELETE하면 200과 id를 받고 새 세션에서도 컬렉션과 소속만 사라지고 상품은 같은 revision으로 남는다
+tests/http/collection-delete.test.ts > 실제 HTTP 컬렉션 삭제 > 지운 컬렉션을 담아 상품을 저장하면 422 collection_missing이다
+   2 AssertionError: expected 405 to be 200 // Object.is equality
+   1 AssertionError: expected 405 to be 400 // Object.is equality
+   1 AssertionError: expected 405 to be 403 // Object.is equality
+   1 AssertionError: expected 405 to be 409 // Object.is equality
+   1 AssertionError: expected 405 to be 413 // Object.is equality
+   1 AssertionError: expected 405 to be 415 // Object.is equality

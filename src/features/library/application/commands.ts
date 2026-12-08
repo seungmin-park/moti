@@ -50,6 +50,9 @@ export type ProductChangeInput = {
 export type ProductDeleteCommand = { productId: ProductId; revision: number };
 export type ProductDeleteResult = { productId: ProductId };
 export type CollectionRenameCommand = { collectionId: CollectionId; revision: number; name: string };
+// Deletes the collection the screen showed at `revision`. Its products stay; only their membership in it goes.
+export type CollectionDeleteCommand = { collectionId: CollectionId; revision: number };
+export type CollectionDeleteResult = { collectionId: CollectionId };
 export type LibraryRestoreInput = {
   collections: { name: string; createdAt: string }[];
   products: {
@@ -182,6 +185,11 @@ export function toCollectionRenameCommand(collectionId: unknown, input: { revisi
   const revision = parseRevision(input.revision);
   const { name } = toCollectionCreateCommand(input.name);
   return { collectionId: collectionId.toLowerCase() as CollectionId, revision, name };
+}
+
+export function toCollectionDeleteCommand(collectionId: unknown, input: { revision: number }): CollectionDeleteCommand {
+  if (!isUuid(collectionId)) throw new LibraryError("invalid_input", "컬렉션을 다시 선택해 주세요.");
+  return { collectionId: collectionId.toLowerCase() as CollectionId, revision: parseRevision(input.revision) };
 }
 
 // The file already passed the backup reader. Identity and shop come from the link the way a save derives them, so a

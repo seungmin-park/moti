@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseLink } from "../../wishlist/link";
 import {
   toCollectionCreateCommand,
+  toCollectionDeleteCommand,
   toCollectionRenameCommand,
   toLibraryRestoreCommand,
   toLinkSaveCommand,
@@ -185,6 +186,22 @@ describe("컬렉션 이름 바꾸기 명령", () => {
     [collectionId, { revision: 0, name: "책상" }, undefined],
   ])("%s의 잘못된 입력 %j은 입력 오류다", (id, input, field) => {
     expect(() => toCollectionRenameCommand(id, input)).toThrowError(expect.objectContaining({ code: "invalid_input", field }));
+  });
+});
+
+describe("컬렉션 삭제 명령", () => {
+  it("컬렉션은 소문자로, 화면이 본 revision은 그대로 담는다", () => {
+    expect(toCollectionDeleteCommand(collectionId.toUpperCase(), { revision: 3 })).toEqual({ collectionId, revision: 3 });
+  });
+
+  it.each([0, 1.5, 2147483648, Number.NaN])("화면이 본 revision %s가 범위를 벗어나면 필드 없는 입력 오류다", (revision) => {
+    expect(() => toCollectionDeleteCommand(collectionId, { revision }))
+      .toThrowError(expect.objectContaining({ code: "invalid_input", field: undefined }));
+  });
+
+  it("UUID가 아닌 컬렉션은 필드 없는 입력 오류다", () => {
+    expect(() => toCollectionDeleteCommand("desk", { revision: 1 }))
+      .toThrowError(expect.objectContaining({ code: "invalid_input", field: undefined }));
   });
 });
 
