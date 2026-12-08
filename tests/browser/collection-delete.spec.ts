@@ -82,6 +82,9 @@ test("소유자는 이름 바꾸기 창 안에서 확인한 뒤 컬렉션을 삭
   await saved("책상 조명", [desk]);
   await saved("겸용 의자", [desk, room]);
   await saved("거실 러그");
+  // A purchased member: the wish chip counts 2, but the delete drops 3 memberships and the question says so.
+  const drawer = await saved("책상 서랍", [desk]);
+  await library().changeProduct({ productId: drawer.id, revision: drawer.revision, change: { type: "purchase" } });
   await signIn(context);
   await page.goto("/");
 
@@ -90,7 +93,7 @@ test("소유자는 이름 바꾸기 창 안에서 확인한 뒤 컬렉션을 삭
   await expect(cards(page)).toHaveCount(2);
   await openRename(page);
   await deleteButton(page).click();
-  await expect(confirmation(page)).toContainText("담긴 상품은 지워지지 않고 이 컬렉션에서만 빠져요.");
+  await expect(confirmation(page)).toHaveText(/담긴 상품 3개는 지워지지 않고 이 컬렉션에서만 빠져요\./);
   await expect(confirmation(page).getByRole("button", { name: "취소", exact: true })).toBeFocused();
   expect(await analyze(page)).toEqual([]);
   await expectNeutral(confirmButton(page), ["background-color", "color"]);
@@ -101,7 +104,7 @@ test("소유자는 이름 바꾸기 창 안에서 확인한 뒤 컬렉션을 삭
   await expect(renameDialog(page)).toBeVisible();
   await expect(deleteButton(page)).toBeFocused();
   await expectNeutral(deleteButton(page), ["color"]);
-  expect(await stored(desk)).toEqual({ collections: 1, memberships: 2 });
+  expect(await stored(desk)).toEqual({ collections: 1, memberships: 3 });
 
   await page.keyboard.press("Enter");
   await expect(confirmation(page).getByRole("button", { name: "취소", exact: true })).toBeFocused();
@@ -118,7 +121,7 @@ test("소유자는 이름 바꾸기 창 안에서 확인한 뒤 컬렉션을 삭
   const { rows } = await fixture().admin.query<{ revision: number }>(
     "select revision from moti.products where owner_id = $1", [fixture().owner.id],
   );
-  expect(rows.map(({ revision }) => revision)).toEqual([1, 1, 1]);
+  expect(rows.map(({ revision }) => revision).sort()).toEqual([1, 1, 1, 2]);
 
   await page.reload();
   await expect(cards(page)).toHaveCount(3);

@@ -5,6 +5,7 @@ import type { LibraryReadResponse } from "../presentation/library-dto";
 import { AddLinkDialog } from "./AddLinkDialog";
 import { BackupDialog } from "./BackupDialog";
 import { CollectionDialog } from "./CollectionDialog";
+import { membersOf } from "./collection-view";
 import { LibraryProductCard } from "./LibraryProductCard";
 import { ProductDetailDialog } from "./ProductDetailDialog";
 import { ShareView } from "./ShareView";
@@ -120,6 +121,7 @@ function ScreenDialogs({ state, send }: { state: Ready; send: Send }) {
     return (
       <CollectionDialog
         renaming={dialog.renaming !== null}
+        members={dialog.renaming === null ? 0 : membersOf(library.products, dialog.renaming)}
         name={dialog.name}
         saving={dialog.saving}
         deleting={dialog.deleting ?? null}

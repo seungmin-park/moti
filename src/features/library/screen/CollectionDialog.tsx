@@ -4,12 +4,14 @@ import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { Dialog } from "../../wishlist/Dialog";
 import { FieldError, fieldProps } from "./AddLinkDialog";
+import { collectionDeleteQuestion } from "./collection-view";
 import type { FormError, ScreenEvent } from "./screen-state";
 
 // 컬렉션 삭제 asks inside the dialog first. The focus starts on 취소; 취소 or Escape closes only the question and
 // gives the focus back to 컬렉션 삭제. Only 삭제하기 sends the delete.
-function DeleteCollection({ id, deleting, blocked, send }: {
+function DeleteCollection({ id, members, deleting, blocked, send }: {
   id: string;
+  members: number;
   deleting: "asking" | "sending" | null;
   blocked: boolean;
   send: (event: ScreenEvent) => void;
@@ -35,7 +37,7 @@ function DeleteCollection({ id, deleting, blocked, send }: {
     <div className="delete-collection">
       {confirming ? (
         <div className="share-confirm delete-confirm" role="group" aria-labelledby={messageId} onKeyDown={cancelOnEscape}>
-          <p id={messageId}>이 컬렉션을 삭제할까요? 담긴 상품은 지워지지 않고 이 컬렉션에서만 빠져요.</p>
+          <p id={messageId}>{collectionDeleteQuestion(members)}</p>
           <div className="share-key-actions">
             <button className="button secondary" type="button" autoFocus disabled={deleting === "sending"}
               onClick={() => send({ type: "collection.deleteCancel" })}>
@@ -60,6 +62,7 @@ function DeleteCollection({ id, deleting, blocked, send }: {
 
 export function CollectionDialog({
   renaming,
+  members,
   name,
   saving,
   deleting,
@@ -69,6 +72,8 @@ export function CollectionDialog({
   send,
 }: {
   renaming: boolean;
+  // Products in the collection being renamed, wish and purchased: the delete question names how many drop out.
+  members: number;
   name: string;
   saving: boolean;
   deleting: "asking" | "sending" | null;
@@ -109,7 +114,7 @@ export function CollectionDialog({
           {renaming ? (saving ? "저장하는 중…" : "이름 저장") : saving ? "만드는 중…" : "만들기"}
         </button>
       </form>
-      {renaming && <DeleteCollection id={id} deleting={deleting} blocked={sending || refreshing || writing} send={send} />}
+      {renaming && <DeleteCollection id={id} members={members} deleting={deleting} blocked={sending || refreshing || writing} send={send} />}
     </Dialog>
   );
 }
